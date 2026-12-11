@@ -1725,25 +1725,25 @@ if view == "Index Fwd & Bwd Returns":
 # =================================================
 if view == "Guidance Tracker":
 
-    import json as _json
     import streamlit.components.v1 as _gt_components
 
-    _gt_html_path = "guidance_tracker.html"
-    _gt_data_path = "guidance_tracker_data.json"
+    _gt_dir = "guidance"
+    _gt_files = sorted(
+        f for f in (os.listdir(_gt_dir) if os.path.isdir(_gt_dir) else [])
+        if f.lower().endswith(".html")
+    )
 
-    if not os.path.exists(_gt_html_path):
-        st.error("guidance_tracker.html not found. Please upload it to the app root directory.")
+    if not _gt_files:
+        st.info("No guidance files found. Add the downloaded company .html files to the 'guidance' folder in the repo.")
     else:
-        _gt_seed = "null"
-        if os.path.exists(_gt_data_path):
-            try:
-                with open(_gt_data_path, "r", encoding="utf-8") as _f:
-                    _gt_seed = _json.dumps(_json.load(_f), ensure_ascii=False).replace("</", "<\\/")
-            except Exception:
-                st.warning("guidance_tracker_data.json could not be read - showing an empty tracker.")
-        with open(_gt_html_path, "r", encoding="utf-8") as _f:
-            _gt_html = _f.read().replace("__GT_SEED__", _gt_seed)
-        _gt_components.html(_gt_html, height=900, scrolling=True)
+        _gt_names = {
+            f: os.path.splitext(f)[0].replace("-", " ").replace("_", " ").strip()
+            for f in _gt_files
+        }
+        _gt_sel = st.selectbox("Company", _gt_files, format_func=lambda f: _gt_names[f],
+                               key="guidance_company", label_visibility="collapsed")
+        with open(os.path.join(_gt_dir, _gt_sel), "r", encoding="utf-8") as _f:
+            _gt_components.html(_f.read(), height=900, scrolling=True)
 
 
 # =================================================
