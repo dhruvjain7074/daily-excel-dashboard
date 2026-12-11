@@ -564,6 +564,7 @@ VIEWS = [
     "Net MTF Outstanding",
     "Index Fwd & Bwd Returns",
     "IEX Volumes",
+    "Guidance Tracker",
 ]
 
 col1, col2 = st.columns([6, 1])
@@ -1718,6 +1719,32 @@ if view == "Index Fwd & Bwd Returns":
                     st.session_state.matrix_sort_col = i
                     st.session_state.matrix_sort_asc = True
                 st.rerun()
+
+# =================================================
+# GUIDANCE TRACKER
+# =================================================
+if view == "Guidance Tracker":
+
+    import json as _json
+    import streamlit.components.v1 as _gt_components
+
+    _gt_html_path = "guidance_tracker.html"
+    _gt_data_path = "guidance_tracker_data.json"
+
+    if not os.path.exists(_gt_html_path):
+        st.error("guidance_tracker.html not found. Please upload it to the app root directory.")
+    else:
+        _gt_seed = "null"
+        if os.path.exists(_gt_data_path):
+            try:
+                with open(_gt_data_path, "r", encoding="utf-8") as _f:
+                    _gt_seed = _json.dumps(_json.load(_f), ensure_ascii=False).replace("</", "<\\/")
+            except Exception:
+                st.warning("guidance_tracker_data.json could not be read - showing an empty tracker.")
+        with open(_gt_html_path, "r", encoding="utf-8") as _f:
+            _gt_html = _f.read().replace("__GT_SEED__", _gt_seed)
+        _gt_components.html(_gt_html, height=900, scrolling=True)
+
 
 # =================================================
 # NET MTF OUTSTANDING
