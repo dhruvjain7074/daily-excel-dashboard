@@ -1777,10 +1777,19 @@ details>summary::-webkit-details-marker{display:none}details>summary:hover{backg
         with open(os.path.join(_gt_dir, _gt_sel), "r", encoding="utf-8") as _f:
             _gt_page = _f.read()
         # Downloaded view pages can lose their stylesheet - always apply it here
-        if "</head>" in _gt_page:
-            _gt_page = _gt_page.replace("</head>", "<style>" + _GT_CSS + "</style></head>", 1)
-        else:
-            _gt_page = "<style>" + _GT_CSS + "</style>" + _gt_page
+        # 4-column pages (with a Date column) need their own grid
+        _GT_CSS += (
+            ".vt:has(>div:nth-child(4)),.vh:has(>div:nth-child(4))"
+            "{grid-template-columns:140px 130px 150px 1fr}"
+            ".vt:has(>div:nth-child(4)) div:nth-child(3){white-space:normal;color:inherit}"
+            ".vt:has(>div:nth-child(4)) div:nth-child(4){white-space:pre-wrap;color:var(--mut)}"
+        )
+        # Only add the stylesheet when the file does not already carry its own
+        if ".vt{" not in _gt_page:
+            if "</head>" in _gt_page:
+                _gt_page = _gt_page.replace("</head>", "<style>" + _GT_CSS + "</style></head>", 1)
+            else:
+                _gt_page = "<style>" + _GT_CSS + "</style>" + _gt_page
         _gt_components.html(_gt_page, height=900, scrolling=True)
 
 
