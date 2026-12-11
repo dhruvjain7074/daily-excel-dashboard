@@ -1790,6 +1790,22 @@ details>summary::-webkit-details-marker{display:none}details>summary:hover{backg
                 _gt_page = _gt_page.replace("</head>", "<style>" + _GT_CSS + "</style></head>", 1)
             else:
                 _gt_page = "<style>" + _GT_CSS + "</style>" + _gt_page
+        # Use the full width and larger text for readability
+        _gt_wide = (
+            "<style>"
+            "body{padding:8px 4px!important;font-size:16px!important}"
+            ".box{max-width:none!important;border-radius:10px!important}"
+            ".title{font-size:22px!important}"
+            ".h{font-size:18px!important}.s{font-size:15px!important}"
+            ".bd{font-size:14px!important;padding:4px 14px!important}"
+            ".vh{font-size:12px!important}.vt{font-size:15px!important}"
+            "details>summary{grid-template-columns:22px 1fr 170px!important}"
+            "</style>"
+        )
+        if "</head>" in _gt_page:
+            _gt_page = _gt_page.replace("</head>", _gt_wide + "</head>", 1)
+        else:
+            _gt_page = _gt_wide + _gt_page
         _gt_components.html(_gt_page, height=900, scrolling=True)
 
 
