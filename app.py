@@ -1742,8 +1742,46 @@ if view == "Guidance Tracker":
         }
         _gt_sel = st.selectbox("Company", _gt_files, format_func=lambda f: _gt_names[f],
                                key="guidance_company", label_visibility="collapsed")
+        _GT_CSS = """:root{--bg:#f4f4f6;--box:#fff;--fg:#1f1f1f;--mut:#6b6b6b;--ln:#e3e3e8;--hov:#f7f3fc;--pb:#e9ddfb;--pf:#6b3fa0;--ab:#fdebcb;--af:#8a5a00;--gb:#ddf0dd;--gf:#1e7b34;--rb:#f9d2d2;--rf:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#121214;--box:#1b1b1f;--fg:#ececec;--mut:#9a9a9a;--ln:#33333a;--hov:#262230;--pb:#3b2f58;--pf:#d4bdf5;--ab:#4a3a14;--af:#f0c36b;--gb:#1f3d27;--gf:#8fd69f;--rb:#4d2323;--rf:#f3a6a0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:24px 14px}
+.box{max-width:1000px;margin:0 auto;background:var(--box);border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.bt,.bf{display:flex;gap:8px;align-items:center;padding:14px 16px;flex-wrap:wrap}.bt{border-bottom:1px solid var(--ln)}.bf{border-top:1px solid var(--ln);color:var(--mut);font-size:12px}
+.title{flex:1;font-size:17px;font-weight:700;min-width:180px;border:1px solid transparent;background:transparent}
+h1.title{margin:0;padding:6px 0}
+input,textarea{font:inherit;color:var(--fg);background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 8px;width:100%}
+input:hover,textarea:hover{border-color:var(--ln)}input:focus,textarea:focus{outline:none;border-color:var(--pf);background:var(--box)}
+textarea{resize:vertical;min-height:34px}
+button{font:inherit;font-size:12px;padding:6px 13px;border-radius:999px;border:1px solid var(--ln);background:var(--box);color:var(--fg);cursor:pointer}
+button.pri{background:var(--pf);color:#fff;border-color:var(--pf)}button.ic{padding:4px 10px;font-size:14px;line-height:1}button.dl{color:var(--rf)}
+.seg{display:inline-flex;border:1px solid var(--ln);border-radius:999px;overflow:hidden}.seg button{border:0;border-radius:0}.seg button.on{background:var(--pf);color:#fff}
+#dirty{font-size:12px;color:var(--af);min-width:90px}
+.mr{display:grid;grid-template-columns:22px 1fr 190px 40px;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--ln);cursor:pointer}
+.mr:hover{background:var(--hov)}.chev{color:var(--mut);transition:transform .15s;text-align:center}.open>.mr .chev{transform:rotate(90deg)}
+.h{font-weight:600;font-size:14px}.s{font-size:12px;color:var(--mut)}
+.rv{text-align:center;font-weight:600;font-size:12px;border-radius:999px;border:1px solid var(--ln);background:var(--bg)}
+.p{background:var(--pb)!important;color:var(--pf)!important;border-color:transparent!important}.a{background:var(--ab)!important;color:var(--af)!important;border-color:transparent!important}
+.g{background:var(--gb)!important;color:var(--gf)!important;border-color:transparent!important}.r{background:var(--rb)!important;color:var(--rf)!important;border-color:transparent!important}
+.pn{background:var(--bg);padding:10px 14px 14px 46px;border-bottom:1px solid var(--ln)}
+.ih,.it{display:grid;grid-template-columns:140px 170px 1fr 38px;gap:10px;align-items:start}
+.ih{font-size:11px;color:var(--mut);font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 0 6px;border-bottom:1px solid var(--ln)}
+.it{padding:6px 0;border-bottom:1px dashed var(--ln)}.it .st{text-align:center;font-weight:600;font-size:12px;border-radius:999px;border:1px solid var(--ln);background:var(--box)}
+.empty{padding:36px;text-align:center;color:var(--mut)}
+/* view mode */
+details{border-bottom:1px solid var(--ln)}details>summary{list-style:none;display:grid;grid-template-columns:22px 1fr 150px;gap:12px;align-items:center;padding:13px 14px;cursor:pointer}
+details>summary::-webkit-details-marker{display:none}details>summary:hover{background:var(--hov)}details[open]>summary .chev{transform:rotate(90deg)}
+.bd{display:inline-block;text-align:center;font-size:12px;font-weight:600;padding:3px 12px;border-radius:999px;white-space:nowrap}
+.vt{display:grid;grid-template-columns:140px 150px 1fr;gap:12px;padding:9px 0;border-bottom:1px dashed var(--ln)}.vt:last-child{border-bottom:0}.vt div:nth-child(3){white-space:pre-wrap;color:var(--mut)}
+.vh{display:grid;grid-template-columns:140px 150px 1fr;gap:12px;font-size:11px;color:var(--mut);font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 0 6px;border-bottom:1px solid var(--ln)}
+@media(max-width:700px){.mr{grid-template-columns:22px 1fr 40px}.mr .rv{grid-column:2}.pn{padding-left:14px}.ih,.vh{display:none}.it{grid-template-columns:1fr 1fr 38px}.it textarea{grid-column:1/3}details>summary{grid-template-columns:22px 1fr}details>summary .bd{grid-column:2;justify-self:start}.vt{grid-template-columns:1fr 1fr}.vt div:nth-child(3){grid-column:1/3}}"""
         with open(os.path.join(_gt_dir, _gt_sel), "r", encoding="utf-8") as _f:
-            _gt_components.html(_f.read(), height=900, scrolling=True)
+            _gt_page = _f.read()
+        # Downloaded view pages can lose their stylesheet - always apply it here
+        if "</head>" in _gt_page:
+            _gt_page = _gt_page.replace("</head>", "<style>" + _GT_CSS + "</style></head>", 1)
+        else:
+            _gt_page = "<style>" + _GT_CSS + "</style>" + _gt_page
+        _gt_components.html(_gt_page, height=900, scrolling=True)
 
 
 # =================================================
