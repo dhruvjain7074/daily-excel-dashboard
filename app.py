@@ -575,6 +575,20 @@ def parse_guidance(grid):
     return out
 
 
+def split_guidance_companies(grid):
+    """Split the tab into company blocks (each starts at a 'VALUATIONS' row) and parse each."""
+    starts = [i for i in range(len(grid)) if _gt_get(grid, i, 0)[0].strip().upper() == "VALUATIONS"]
+    companies = []
+    for n, s in enumerate(starts):
+        e = starts[n + 1] if n + 1 < len(starts) else len(grid)
+        parsed = parse_guidance(grid[s:e])
+        name = parsed["company"] or f"Company {n + 1}"
+        if any(c[0] == name for c in companies):
+            name = f"{name} ({n + 1})"
+        companies.append((name, parsed))
+    return companies
+
+
 # =================================================
 # LOAD DATA (GOOGLE SHEETS – MULTI SHEET)
 # =================================================
@@ -1883,7 +1897,10 @@ if view == "Guidance Tracker":
             st.error(f"Could not load the '{GUIDANCE_SHEET}' sheet: {_e}")
             st.stop()
 
-    G = parse_guidance(st.session_state.guidance_grid)
+    _gt_companies = split_guidance_companies(st.session_state.guidance_grid)
+    if not _gt_companies:
+        st.info("No company data found on the 'Guidance Tracker' tab.")
+        st.stop()
 
     st.markdown("""<style>
     .gt-wrap{overflow-x:auto;margin:2px 0 16px}
@@ -1897,7 +1914,16 @@ if view == "Guidance Tracker":
     .gt-h{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6b6b64;margin:14px 0 4px}
     </style>""", unsafe_allow_html=True)
 
-    st.markdown(f"#### {G['company'] or GUIDANCE_SHEET}")
+    if len(_gt_companies) > 1:
+        _gt_names = [c[0] for c in _gt_companies]
+        _gt_pick = st.selectbox("Company", _gt_names, key="guidance_company",
+                                label_visibility="collapsed")
+        _gt_idx = _gt_names.index(_gt_pick)
+    else:
+        _gt_idx = 0
+    G = _gt_companies[_gt_idx][1]
+
+    st.markdown(f"#### {_gt_companies[_gt_idx][0]}")
 
     # ── Valuations ──
     if G["val"] and G["val"][1]:
@@ -1944,7 +1970,7 @@ if view == "Guidance Tracker":
                 fig.update_yaxes(tickformat=".0%" if is_pct else ",", showexponent="none")
                 with col:
                     st.plotly_chart(fig, use_container_width=True,
-                                    config={"displayModeBar": False}, key=f"gt_chart_{i + k}")
+                                    config={"displayModeBar": False}, key=f"gt_chart_{_gt_idx}_{i + k}")
 
     # ── Quarterly guidance tracker ──
     if G["guid"] and G["guid"][1]:
