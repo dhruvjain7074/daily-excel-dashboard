@@ -2,6 +2,8 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import os
+import re
+import html as _html
 from datetime import datetime
 import gspread
 from google.oauth2.service_account import Credentials
@@ -427,6 +429,153 @@ def plot_single_line(df, x, y, height=CHART_HEIGHT, y_label=None, title=None,
 
 
 # =================================================
+# GUIDANCE TRACKER (sheet-based) — helpers
+# =================================================
+GUIDANCE_SHEET = "Guidance Tracker"
+
+
+def _gt_hex(bg):
+    """Sheets colour dict -> '#rrggbb' (None for white / no fill)."""
+    if not bg:
+        return None
+    r, g, b = (int(round(bg.get(k, 0) * 255)) for k in ("red", "green", "blue"))
+    if r >= 253 and g >= 253 and b >= 253:
+        return None
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def fetch_guidance_grid():
+    """One API call: text + background colour of every cell on the Guidance Tracker tab."""
+    creds = Credentials.from_service_account_info(
+        st.secrets["gcp_service_account"],
+        scopes=["https://www.googleapis.com/auth/spreadsheets.readonly"],
+    )
+    client = gspread.authorize(creds)
+    sh = client.open_by_key("13UqMshnNj01OTGpsEjw7t1TEYZt6rBNpPWcTxLV2ZzM")
+    meta = sh.fetch_sheet_metadata({
+        "includeGridData": "true",
+        "ranges": f"'{GUIDANCE_SHEET}'",
+        "fields": "sheets(data(rowData(values(formattedValue,effectiveFormat(backgroundColor)))))",
+    })
+    rows = meta["sheets"][0]["data"][0].get("rowData", [])
+    grid = []
+    for r in rows:
+        line = []
+        for c in r.get("values", []):
+            txt = (c.get("formattedValue") or "").replace("\u00a0", " ").strip()
+            bg = _gt_hex(c.get("effectiveFormat", {}).get("backgroundColor"))
+            line.append((txt, bg))
+        grid.append(line)
+    return grid
+
+
+def _gt_get(grid, r, c):
+    try:
+        return grid[r][c]
+    except IndexError:
+        return ("", None)
+
+
+def _gt_find(grid, pred, start=0):
+    for i in range(start, len(grid)):
+        if pred(_gt_get(grid, i, 0)[0]):
+            return i
+    return None
+
+
+def _gt_table(grid, hr, c0):
+    """Header row hr starting at column c0 (width = contiguous non-empty header cells);
+    body rows continue until the first column of the table is blank."""
+    w = 0
+    while _gt_get(grid, hr, c0 + w)[0]:
+        w += 1
+    head = [_gt_get(grid, hr, c0 + k) for k in range(w)]
+    rows, r = [], hr + 1
+    while r < len(grid) and _gt_get(grid, r, c0)[0]:
+        rows.append([_gt_get(grid, r, c0 + k) for k in range(w)])
+        r += 1
+    return head, rows
+
+
+def _gt_num(t):
+    t = (t or "").replace(",", "").replace("%", "").replace("₹", "").strip()
+    if t.startswith("(") and t.endswith(")"):
+        t = "-" + t[1:-1]
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
+def _gt_text_color(bg):
+    if not bg:
+        return "#1a1a18"
+    r, g, b = (int(bg[i:i + 2], 16) for i in (1, 3, 5))
+    return "#ffffff" if (0.299 * r + 0.587 * g + 0.114 * b) < 140 else "#1a1a18"
+
+
+def _gt_td(cell, tag="td", left=False, bold=False, colspan=1, red_neg=True):
+    txt, bg = cell
+    style = []
+    if bg:
+        style.append(f"background:{bg};color:{_gt_text_color(bg)}")
+    elif red_neg and txt.startswith("-") and _gt_num(txt) is not None:
+        style.append("color:#c0392b")
+    if bold:
+        style.append("font-weight:600")
+    cls = ' class="l"' if left else ""
+    cs = f' colspan="{colspan}"' if colspan > 1 else ""
+    st_attr = f' style="{";".join(style)}"' if style else ""
+    return f"<{tag}{cls}{cs}{st_attr}>{_html.escape(txt)}</{tag}>"
+
+
+def _gt_html(head, rows, extra_cls=""):
+    h = "<tr>" + "".join(_gt_td(c, "th", left=(i == 0), red_neg=False) for i, c in enumerate(head)) + "</tr>"
+    body = ""
+    for row in rows:
+        body += "<tr>" + "".join(
+            _gt_td(c, left=(i == 0), bold=(i == 0)) for i, c in enumerate(row)
+        ) + "</tr>"
+    return f'<div class="gt-wrap"><table class="gt {extra_cls}"><thead>{h}</thead><tbody>{body}</tbody></table></div>'
+
+
+def _gt_guidance_html(head, rows):
+    n = len(head)
+    h = "<tr>" + "".join(_gt_td(c, "th", left=(i == 0), red_neg=False) for i, c in enumerate(head)) + "</tr>"
+    body = ""
+    for row in rows:
+        if not any(c[0] for c in row[1:]):          # section heading row
+            body += "<tr>" + _gt_td(row[0], left=True, bold=True, colspan=n, red_neg=False) + "</tr>"
+        else:
+            body += "<tr>" + "".join(
+                _gt_td(c, left=(i == 0), bold=(i == 0), red_neg=False) for i, c in enumerate(row)
+            ) + "</tr>"
+    return f'<div class="gt-wrap"><table class="gt gg"><thead>{h}</thead><tbody>{body}</tbody></table></div>'
+
+
+def parse_guidance(grid):
+    out = {"company": "", "val": None, "fin": None, "price": None, "ann": None, "guid": None}
+    up = lambda s: s.strip().upper()
+    i = _gt_find(grid, lambda s: up(s) == "VALUATIONS")
+    if i is not None:
+        out["val"] = _gt_table(grid, i + 1, 0)
+    i = _gt_find(grid, lambda s: up(s) == "FINANCIAL PARAMETER")
+    if i is not None:
+        out["fin"] = _gt_table(grid, i, 0)
+        out["price"] = _gt_table(grid, i, 6)
+    i = _gt_find(grid, lambda s: up(s).startswith("ANNUAL FINANCIALS"))
+    if i is not None:
+        out["ann"] = _gt_table(grid, i + 1, 0)
+    i = _gt_find(grid, lambda s: "QUARTERLY GUIDANCE TRACKER" in up(s))
+    if i is not None:
+        title = _gt_get(grid, i, 0)[0]
+        out["company"] = re.split(r"\s[–—-]\s", title)[0].strip().title()
+        head, rows = _gt_table(grid, i + 1, 0)
+        out["guid"] = (head, rows)
+    return out
+
+
+# =================================================
 # LOAD DATA (GOOGLE SHEETS – MULTI SHEET)
 # =================================================
 def load_data():
@@ -603,6 +752,7 @@ def apply_tf(df, date_col, freq):
 with col2:
     if st.button("↺ Refresh", help="Reload data from Google Sheets"):
         del st.session_state.data_loaded
+        st.session_state.pop("guidance_grid", None)
         st.rerun()
 
 st.markdown("<div style='height:1.5rem'></div>", unsafe_allow_html=True)
@@ -835,7 +985,7 @@ if view == "Metal Charts":
     }
 
     metals = ["Hindustan Copper", "SAIL", "NMDC", "NMDC Steel", "NALCO", "Coal India",
-              "Hindustan Zinc", "Vedanta", "DXY", "ONGC"]
+              "Hindustan Zinc", "Vedanta", "DXY", "stock-dxy"]
     tabs = st.tabs(metals)
 
     for tab, metal in zip(tabs, metals):
@@ -1725,88 +1875,84 @@ if view == "Index Fwd & Bwd Returns":
 # =================================================
 if view == "Guidance Tracker":
 
-    import streamlit.components.v1 as _gt_components
+    if "guidance_grid" not in st.session_state:
+        try:
+            with st.spinner("Loading guidance data..."):
+                st.session_state.guidance_grid = fetch_guidance_grid()
+        except Exception as _e:
+            st.error(f"Could not load the '{GUIDANCE_SHEET}' sheet: {_e}")
+            st.stop()
 
-    _gt_dir = "guidance"
-    _gt_files = sorted(
-        f for f in (os.listdir(_gt_dir) if os.path.isdir(_gt_dir) else [])
-        if f.lower().endswith(".html")
-    )
+    G = parse_guidance(st.session_state.guidance_grid)
 
-    if not _gt_files:
-        st.info("No guidance files found. Add the downloaded company .html files to the 'guidance' folder in the repo.")
-    else:
-        _gt_names = {
-            f: os.path.splitext(f)[0].replace("-", " ").replace("_", " ").strip()
-            for f in _gt_files
-        }
-        _gt_sel = st.selectbox("Company", _gt_files, format_func=lambda f: _gt_names[f],
-                               key="guidance_company", label_visibility="collapsed")
-        _GT_CSS = """:root{--bg:#f4f4f6;--box:#fff;--fg:#1f1f1f;--mut:#6b6b6b;--ln:#e3e3e8;--hov:#f7f3fc;--pb:#e9ddfb;--pf:#6b3fa0;--ab:#fdebcb;--af:#8a5a00;--gb:#ddf0dd;--gf:#1e7b34;--rb:#f9d2d2;--rf:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#121214;--box:#1b1b1f;--fg:#ececec;--mut:#9a9a9a;--ln:#33333a;--hov:#262230;--pb:#3b2f58;--pf:#d4bdf5;--ab:#4a3a14;--af:#f0c36b;--gb:#1f3d27;--gf:#8fd69f;--rb:#4d2323;--rf:#f3a6a0}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:24px 14px}
-.box{max-width:1000px;margin:0 auto;background:var(--box);border:1px solid var(--ln);border-radius:14px;overflow:hidden}
-.bt,.bf{display:flex;gap:8px;align-items:center;padding:14px 16px;flex-wrap:wrap}.bt{border-bottom:1px solid var(--ln)}.bf{border-top:1px solid var(--ln);color:var(--mut);font-size:12px}
-.title{flex:1;font-size:17px;font-weight:700;min-width:180px;border:1px solid transparent;background:transparent}
-h1.title{margin:0;padding:6px 0}
-input,textarea{font:inherit;color:var(--fg);background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 8px;width:100%}
-input:hover,textarea:hover{border-color:var(--ln)}input:focus,textarea:focus{outline:none;border-color:var(--pf);background:var(--box)}
-textarea{resize:vertical;min-height:34px}
-button{font:inherit;font-size:12px;padding:6px 13px;border-radius:999px;border:1px solid var(--ln);background:var(--box);color:var(--fg);cursor:pointer}
-button.pri{background:var(--pf);color:#fff;border-color:var(--pf)}button.ic{padding:4px 10px;font-size:14px;line-height:1}button.dl{color:var(--rf)}
-.seg{display:inline-flex;border:1px solid var(--ln);border-radius:999px;overflow:hidden}.seg button{border:0;border-radius:0}.seg button.on{background:var(--pf);color:#fff}
-#dirty{font-size:12px;color:var(--af);min-width:90px}
-.mr{display:grid;grid-template-columns:22px 1fr 190px 40px;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--ln);cursor:pointer}
-.mr:hover{background:var(--hov)}.chev{color:var(--mut);transition:transform .15s;text-align:center}.open>.mr .chev{transform:rotate(90deg)}
-.h{font-weight:600;font-size:14px}.s{font-size:12px;color:var(--mut)}
-.rv{text-align:center;font-weight:600;font-size:12px;border-radius:999px;border:1px solid var(--ln);background:var(--bg)}
-.p{background:var(--pb)!important;color:var(--pf)!important;border-color:transparent!important}.a{background:var(--ab)!important;color:var(--af)!important;border-color:transparent!important}
-.g{background:var(--gb)!important;color:var(--gf)!important;border-color:transparent!important}.r{background:var(--rb)!important;color:var(--rf)!important;border-color:transparent!important}
-.pn{background:var(--bg);padding:10px 14px 14px 46px;border-bottom:1px solid var(--ln)}
-.ih,.it{display:grid;grid-template-columns:140px 170px 1fr 38px;gap:10px;align-items:start}
-.ih{font-size:11px;color:var(--mut);font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 0 6px;border-bottom:1px solid var(--ln)}
-.it{padding:6px 0;border-bottom:1px dashed var(--ln)}.it .st{text-align:center;font-weight:600;font-size:12px;border-radius:999px;border:1px solid var(--ln);background:var(--box)}
-.empty{padding:36px;text-align:center;color:var(--mut)}
-/* view mode */
-details{border-bottom:1px solid var(--ln)}details>summary{list-style:none;display:grid;grid-template-columns:22px 1fr 150px;gap:12px;align-items:center;padding:13px 14px;cursor:pointer}
-details>summary::-webkit-details-marker{display:none}details>summary:hover{background:var(--hov)}details[open]>summary .chev{transform:rotate(90deg)}
-.bd{display:inline-block;text-align:center;font-size:12px;font-weight:600;padding:3px 12px;border-radius:999px;white-space:nowrap}
-.vt{display:grid;grid-template-columns:140px 150px 1fr;gap:12px;padding:9px 0;border-bottom:1px dashed var(--ln)}.vt:last-child{border-bottom:0}.vt div:nth-child(3){white-space:pre-wrap;color:var(--mut)}
-.vh{display:grid;grid-template-columns:140px 150px 1fr;gap:12px;font-size:11px;color:var(--mut);font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 0 6px;border-bottom:1px solid var(--ln)}
-@media(max-width:700px){.mr{grid-template-columns:22px 1fr 40px}.mr .rv{grid-column:2}.pn{padding-left:14px}.ih,.vh{display:none}.it{grid-template-columns:1fr 1fr 38px}.it textarea{grid-column:1/3}details>summary{grid-template-columns:22px 1fr}details>summary .bd{grid-column:2;justify-self:start}.vt{grid-template-columns:1fr 1fr}.vt div:nth-child(3){grid-column:1/3}}"""
-        with open(os.path.join(_gt_dir, _gt_sel), "r", encoding="utf-8") as _f:
-            _gt_page = _f.read()
-        # Downloaded view pages can lose their stylesheet - always apply it here
-        # 4-column pages (with a Date column) need their own grid
-        _GT_CSS += (
-            ".vt:has(>div:nth-child(4)),.vh:has(>div:nth-child(4))"
-            "{grid-template-columns:140px 130px 150px 1fr}"
-            ".vt:has(>div:nth-child(4)) div:nth-child(3){white-space:normal;color:inherit}"
-            ".vt:has(>div:nth-child(4)) div:nth-child(4){white-space:pre-wrap;color:var(--mut)}"
-        )
-        # Only add the stylesheet when the file does not already carry its own
-        if ".vt{" not in _gt_page:
-            if "</head>" in _gt_page:
-                _gt_page = _gt_page.replace("</head>", "<style>" + _GT_CSS + "</style></head>", 1)
-            else:
-                _gt_page = "<style>" + _GT_CSS + "</style>" + _gt_page
-        # Use the full width and larger text for readability
-        _gt_wide = (
-            "<style>"
-            "body{padding:8px 4px!important;font-size:16px!important}"
-            ".box{max-width:none!important;border-radius:10px!important}"
-            ".title{font-size:22px!important}"
-            ".h{font-size:18px!important}.s{font-size:15px!important}"
-            ".bd{font-size:14px!important;padding:4px 14px!important}"
-            ".vh{font-size:12px!important}.vt{font-size:15px!important}"
-            "details>summary{grid-template-columns:22px 1fr 170px!important}"
-            "</style>"
-        )
-        if "</head>" in _gt_page:
-            _gt_page = _gt_page.replace("</head>", _gt_wide + "</head>", 1)
-        else:
-            _gt_page = _gt_wide + _gt_page
-        _gt_components.html(_gt_page, height=900, scrolling=True)
+    st.markdown("""<style>
+    .gt-wrap{overflow-x:auto;margin:2px 0 16px}
+    .gt{border-collapse:collapse;width:100%;font-size:13px;font-family:'DM Sans',sans-serif}
+    .gt th,.gt td{border:1px solid #dcdcd8;padding:5px 9px;text-align:center;vertical-align:middle;white-space:nowrap}
+    .gt th{background:#f2f2f0;font-weight:600;font-size:12px;color:#4a4a44}
+    .gt .l{text-align:left}
+    .gt.gg{table-layout:fixed}
+    .gt.gg th,.gt.gg td{white-space:normal;font-size:12px;line-height:1.35;padding:6px 8px}
+    .gt.gg th:first-child,.gt.gg td:first-child{width:17%}
+    .gt-h{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6b6b64;margin:14px 0 4px}
+    </style>""", unsafe_allow_html=True)
+
+    st.markdown(f"#### {G['company'] or GUIDANCE_SHEET}")
+
+    # ── Valuations ──
+    if G["val"] and G["val"][1]:
+        st.markdown('<div class="gt-h">Valuations</div>', unsafe_allow_html=True)
+        st.markdown(_gt_html(*G["val"]), unsafe_allow_html=True)
+
+    # ── Financial parameter | Price parameter ──
+    if G["fin"] and G["fin"][1]:
+        c_fin, c_price = st.columns([3, 1.4])
+        with c_fin:
+            st.markdown('<div class="gt-h">Financial Parameter</div>', unsafe_allow_html=True)
+            st.markdown(_gt_html(*G["fin"]), unsafe_allow_html=True)
+        with c_price:
+            if G["price"] and G["price"][1]:
+                st.markdown('<div class="gt-h">Price Parameter</div>', unsafe_allow_html=True)
+                st.markdown(_gt_html(*G["price"]), unsafe_allow_html=True)
+
+    # ── Annual financials: table + line charts (2 per row = 4 per screen) ──
+    if G["ann"] and G["ann"][1]:
+        a_head, a_rows = G["ann"]
+        st.markdown('<div class="gt-h">Annual Financials (Year ended March)</div>', unsafe_allow_html=True)
+        st.markdown(_gt_html(a_head, a_rows), unsafe_allow_html=True)
+
+        years = [c[0] for c in a_head[1:]]
+        for i in range(0, len(a_rows), 2):
+            cols = st.columns(2)
+            for k, col in enumerate(cols):
+                if i + k >= len(a_rows):
+                    break
+                row = a_rows[i + k]
+                label = row[0][0]
+                vals = [_gt_num(c[0]) for c in row[1:]]
+                is_pct = any("%" in c[0] for c in row[1:])
+                if is_pct:   # plot as fractions so Plotly can format them as %
+                    vals = [None if v is None else v / 100 for v in vals]
+                fig = px.line(x=years, y=vals, markers=True)
+                fig.update_traces(
+                    line=dict(width=2, color=LINE_COLOR), marker=dict(size=6),
+                    hovertemplate="<b>%{x}</b><br>" + ("%{y:.1%}" if is_pct else "%{y:,.2f}") + "<extra></extra>",
+                )
+                fig.update_layout(**{**PLOT_LAYOUT, "height": 270, "title": label})
+                fig.update_layout(margin=dict(l=8, r=8, t=44, b=30), xaxis_title=None, yaxis_title=None)
+                fig.update_xaxes(type="category")
+                fig.update_yaxes(tickformat=".0%" if is_pct else ",", showexponent="none")
+                with col:
+                    st.plotly_chart(fig, use_container_width=True,
+                                    config={"displayModeBar": False}, key=f"gt_chart_{i + k}")
+
+    # ── Quarterly guidance tracker ──
+    if G["guid"] and G["guid"][1]:
+        st.markdown('<div class="gt-h">Quarterly Guidance Tracker</div>', unsafe_allow_html=True)
+        st.markdown(_gt_guidance_html(*G["guid"]), unsafe_allow_html=True)
+
+    if not any([G["val"], G["fin"], G["ann"], G["guid"]]):
+        st.info("No data found on the 'Guidance Tracker' tab.")
 
 
 # =================================================
