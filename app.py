@@ -257,7 +257,7 @@ h1, h2, h3, h4, h5, h6,
 [data-testid="stSidebar"] { background: var(--navy) !important; border-right: none !important; }
 [data-testid="stSidebar"][aria-expanded="true"] { min-width: 260px !important; max-width: 260px !important; }
 [data-testid="stSidebarContent"] { background: var(--navy) !important; }
-[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.1rem !important; }
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.25rem !important; }
 [data-testid="stSidebar"] .nav-brand {
     display: flex; align-items: center; gap: 0.65rem;
     color: #ffffff !important; font-weight: 700; font-size: 1.25rem;
@@ -270,24 +270,36 @@ h1, h2, h3, h4, h5, h6,
 }
 [data-testid="stSidebar"] .nav-grp {
     font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase;
-    color: #7f93b5 !important; margin: 1rem 0.5rem 0.25rem 0.5rem; font-weight: 600;
+    color: #7f93b5 !important; margin: 1.1rem 0.5rem 0.55rem 0.5rem; font-weight: 600;
 }
 [data-testid="stSidebar"] .stButton { width: 100% !important; }
 [data-testid="stSidebar"] .stButton > button {
     width: 100% !important; justify-content: flex-start !important; text-align: left !important;
     background: transparent !important; border: none !important; color: #c9d6ee !important;
     font-size: 0.85rem !important; font-weight: 500 !important;
-    padding: 0.42rem 0.7rem !important; border-radius: 8px !important;
+    padding: 0.45rem 0.8rem !important; border-radius: 8px !important;
+    height: auto !important; min-height: 2.3rem !important; white-space: normal !important;
 }
-[data-testid="stSidebar"] .stButton > button p { text-align: left !important; margin: 0 !important; color: inherit !important; }
+[data-testid="stSidebar"] .stButton > button p,
+[data-testid="stSidebar"] .stButton > button div {
+    text-align: left !important; margin: 0 !important; color: inherit !important;
+    white-space: normal !important; line-height: 1.3 !important; overflow-wrap: anywhere;
+}
+/* collapse / expand arrows must be visible on both backgrounds */
+[data-testid="stSidebarCollapseButton"] button,
+[data-testid="stSidebarCollapseButton"] button * { color: #ffffff !important; fill: #ffffff !important; }
+[data-testid="stSidebarCollapseButton"] button { background: rgba(255,255,255,0.14) !important; border-radius: 8px !important; }
+[data-testid="stExpandSidebarButton"] *, [data-testid="stSidebarCollapsedControl"] *,
+[data-testid="collapsedControl"] * { color: var(--navy) !important; fill: var(--navy) !important; }
 [data-testid="stSidebar"] .stButton > button:hover { background: rgba(255,255,255,0.09) !important; color: #ffffff !important; }
 [data-testid="stSidebar"] button[kind="primary"],
 [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
     background: var(--blue) !important; color: #ffffff !important; font-weight: 600 !important;
 }
 [data-testid="stSidebar"] .st-key-refresh_btn button {
-    border: 1px solid rgba(255,255,255,0.35) !important; color: #ffffff !important;
-    justify-content: center !important; margin-top: 0.8rem;
+    background: rgba(255,255,255,0.12) !important;
+    border: 1px solid rgba(255,255,255,0.4) !important; color: #ffffff !important;
+    justify-content: center !important; margin: 0.2rem 0 0.2rem 0;
 }
 [data-testid="stSidebar"] .st-key-refresh_btn button:hover { background: var(--blue) !important; border-color: var(--blue) !important; }
 
@@ -845,13 +857,13 @@ def _go_view(v):
 with st.sidebar:
     st.markdown('<div class="nav-brand"><div class="nav-logo">📈</div>Dashboard</div>',
                 unsafe_allow_html=True)
+    _do_refresh = st.button("↺ Refresh data", key="refresh_btn",
+                            help="Reload data from Google Sheets")
     for _grp, _items in NAV_GROUPS.items():
         st.markdown(f'<div class="nav-grp">{_grp}</div>', unsafe_allow_html=True)
         for _it in _items:
             st.button(_it, key=f"nav_{_it}", on_click=_go_view, args=(_it,),
                       type="primary" if st.session_state.nav_view == _it else "secondary")
-    _do_refresh = st.button("↺ Refresh data", key="refresh_btn",
-                            help="Reload data from Google Sheets")
 
 view = st.session_state.nav_view
 
