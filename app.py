@@ -34,7 +34,7 @@ def get_sorted_images(folder):
 # =================================================
 # PAGE CONFIG
 # =================================================
-st.set_page_config(page_title="Daily Excel Dashboard", layout="wide")
+st.set_page_config(page_title="Dashboard", layout="wide", initial_sidebar_state="expanded")
 
 # =================================================
 # MINIMAL WHITE DESIGN SYSTEM
@@ -71,7 +71,7 @@ html, body, .stApp {
 }
 
 .block-container {
-    padding: 1.2rem 0.6rem 2rem 0.6rem !important;
+    padding: 2.4rem 0.8rem 2rem 0.8rem !important;
     max-width: 1400px !important;
 }
 
@@ -81,6 +81,9 @@ html, body, .stApp {
 
 /* ── HIDE STREAMLIT CRUFT ── */
 #MainMenu, footer, header { visibility: hidden !important; }
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stExpandSidebarButton"],
+[data-testid="collapsedControl"] { visibility: visible !important; }
 .stDeployButton { display: none !important; }
 
 /* ── TYPOGRAPHY ── */
@@ -250,6 +253,44 @@ h1, h2, h3, h4, h5, h6,
     padding: 8px 10px;
 }
 
+/* ── SIDEBAR NAVIGATION ── */
+[data-testid="stSidebar"] { background: var(--navy) !important; border-right: none !important; }
+[data-testid="stSidebar"][aria-expanded="true"] { min-width: 260px !important; max-width: 260px !important; }
+[data-testid="stSidebarContent"] { background: var(--navy) !important; }
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.1rem !important; }
+[data-testid="stSidebar"] .nav-brand {
+    display: flex; align-items: center; gap: 0.65rem;
+    color: #ffffff !important; font-weight: 700; font-size: 1.25rem;
+    padding: 0.2rem 0.4rem 0.9rem 0.4rem; margin-bottom: 0.3rem;
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+}
+[data-testid="stSidebar"] .nav-logo {
+    width: 34px; height: 34px; border-radius: 9px; background: var(--blue);
+    display: flex; align-items: center; justify-content: center; font-size: 1.05rem;
+}
+[data-testid="stSidebar"] .nav-grp {
+    font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: #7f93b5 !important; margin: 1rem 0.5rem 0.25rem 0.5rem; font-weight: 600;
+}
+[data-testid="stSidebar"] .stButton { width: 100% !important; }
+[data-testid="stSidebar"] .stButton > button {
+    width: 100% !important; justify-content: flex-start !important; text-align: left !important;
+    background: transparent !important; border: none !important; color: #c9d6ee !important;
+    font-size: 0.85rem !important; font-weight: 500 !important;
+    padding: 0.42rem 0.7rem !important; border-radius: 8px !important;
+}
+[data-testid="stSidebar"] .stButton > button p { text-align: left !important; margin: 0 !important; color: inherit !important; }
+[data-testid="stSidebar"] .stButton > button:hover { background: rgba(255,255,255,0.09) !important; color: #ffffff !important; }
+[data-testid="stSidebar"] button[kind="primary"],
+[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+    background: var(--blue) !important; color: #ffffff !important; font-weight: 600 !important;
+}
+[data-testid="stSidebar"] .st-key-refresh_btn button {
+    border: 1px solid rgba(255,255,255,0.35) !important; color: #ffffff !important;
+    justify-content: center !important; margin-top: 0.8rem;
+}
+[data-testid="stSidebar"] .st-key-refresh_btn button:hover { background: var(--blue) !important; border-color: var(--blue) !important; }
+
 /* ── TABS ── */
 .stTabs [data-baseweb="tab-list"] {
     background: transparent !important;
@@ -403,13 +444,6 @@ hr { border: none; border-top: 1px solid var(--hairline) !important; margin: 1.5
 </style>
 """, unsafe_allow_html=True)
 
-# ── HEADER ──
-st.markdown("""
-<div class="dashboard-header">
-    <div class="logo">📈</div>
-    <h1>Dashboard</h1>
-</div>
-""", unsafe_allow_html=True)
 
 
 
@@ -772,28 +806,54 @@ for col in ["NET LIQ INC TODAY", "AMOUNT"]:
 # =================================================
 # NAV DROPDOWN
 # =================================================
-VIEWS = [
-    "Breadth Data",
-    "RBI Net Liquidity Injected",
-    "Index Futures OI",
-    "Index (PE / PB / DIV YLD)",
-    "Asset Class Charts",
-    "Metal Charts",
-    "Tariff Timeline",
-    "Global Interest Rates",
-    "India Macroeconomic Indicators",
-    "Auto Dashboard",
-    "Magazine Cover",
-    "Multiasset Chart (One View)",
-    "Net MTF Outstanding",
-    "Index Fwd & Bwd Returns",
-    "IEX Volumes",
-    "Guidance Tracker",
-]
+NAV_GROUPS = {
+    "Markets": [
+        "Breadth Data",
+        "Index Futures OI",
+        "Index (PE / PB / DIV YLD)",
+        "Index Fwd & Bwd Returns",
+    ],
+    "Macro & Liquidity": [
+        "RBI Net Liquidity Injected",
+        "Global Interest Rates",
+        "India Macroeconomic Indicators",
+        "Net MTF Outstanding",
+        "IEX Volumes",
+        "Tariff Timeline",
+    ],
+    "Charts": [
+        "Asset Class Charts",
+        "Metal Charts",
+        "Multiasset Chart (One View)",
+        "Magazine Cover",
+    ],
+    "Companies": [
+        "Auto Dashboard",
+        "Guidance Tracker",
+    ],
+}
+VIEWS = [v for items in NAV_GROUPS.values() for v in items]
 
-col1, col2 = st.columns([6, 1])
-with col1:
-    view = st.selectbox("View", VIEWS, label_visibility="collapsed")
+if st.session_state.get("nav_view") not in VIEWS:
+    st.session_state.nav_view = VIEWS[0]
+
+
+def _go_view(v):
+    st.session_state.nav_view = v
+
+
+with st.sidebar:
+    st.markdown('<div class="nav-brand"><div class="nav-logo">📈</div>Dashboard</div>',
+                unsafe_allow_html=True)
+    for _grp, _items in NAV_GROUPS.items():
+        st.markdown(f'<div class="nav-grp">{_grp}</div>', unsafe_allow_html=True)
+        for _it in _items:
+            st.button(_it, key=f"nav_{_it}", on_click=_go_view, args=(_it,),
+                      type="primary" if st.session_state.nav_view == _it else "secondary")
+    _do_refresh = st.button("↺ Refresh data", key="refresh_btn",
+                            help="Reload data from Google Sheets")
+
+view = st.session_state.nav_view
 
 
 def date_filter_widget(df_dates, key):
@@ -826,11 +886,10 @@ def apply_tf(df, date_col, freq):
     return df
 
 
-with col2:
-    if st.button("↺ Refresh", help="Reload data from Google Sheets"):
-        del st.session_state.data_loaded
-        st.session_state.pop("guidance_grid", None)
-        st.rerun()
+if _do_refresh:
+    del st.session_state.data_loaded
+    st.session_state.pop("guidance_grid", None)
+    st.rerun()
 
 # =================================================
 # DATASET MAPPING
