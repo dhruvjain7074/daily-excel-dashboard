@@ -788,6 +788,15 @@ mapping = {
 # =================================================
 # BREADTH DATA — 52 WEEK / EMA 20 / EMA 200
 # =================================================
+# Wider charts: reduce the side margins on these four views
+if view in ("Breadth Data", "RBI Net Liquidity Injected", "Index Futures OI",
+            "Index (PE / PB / DIV YLD)"):
+    st.markdown("""<style>
+    [data-testid="stMainBlockContainer"],.block-container{max-width:100%!important;
+        padding-left:1rem!important;padding-right:1rem!important}
+    </style>""", unsafe_allow_html=True)
+
+
 if view == "Breadth Data":
 
     st.markdown("#### Breadth Data")
