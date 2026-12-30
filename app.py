@@ -1684,10 +1684,11 @@ if view == "Magazine Cover":
 if view == "Multiasset Chart (One View)":
 
     st.markdown("#### Multiasset Chart — One View")
-    # cap each chart's height so 2 rows (4 charts) fit on one screen
+    # use the full page width for the charts (2 per row)
     st.markdown("""<style>
-    [data-testid="stImage"] img{max-height:34vh!important;width:auto!important;max-width:100%!important;
-        object-fit:contain;display:block;margin:0 auto}
+    [data-testid="stMainBlockContainer"],.block-container{max-width:100%!important;
+        padding-left:1rem!important;padding-right:1rem!important}
+    [data-testid="stImage"] img{width:100%!important;max-width:100%!important;height:auto!important}
     </style>""", unsafe_allow_html=True)
 
     def show_images_grid(folder):
