@@ -71,9 +71,13 @@ html, body, [class*="css"] {
 }
 
 .block-container {
-    padding: 2.5rem 0.3rem 4rem 0.3rem !important;
+    padding: 1.2rem 0.6rem 2rem 0.6rem !important;
     max-width: 1400px !important;
 }
+
+/* tighter, even spacing between elements */
+[data-testid="stVerticalBlock"] { gap: 0.7rem !important; }
+[data-testid="stHorizontalBlock"] { gap: 0.8rem !important; }
 
 /* ── HIDE STREAMLIT CRUFT ── */
 #MainMenu, footer, header { visibility: hidden !important; }
@@ -86,28 +90,40 @@ h1, h2, h3, h4, h5, h6,
     font-weight: 500 !important;
     letter-spacing: -0.02em !important;
     color: var(--ink) !important;
+    padding: 0.1rem 0 0.2rem 0 !important;
+    margin: 0 !important;
 }
+.stMarkdown h4 { font-size: 1.05rem !important; font-weight: 600 !important; }
 
 /* ── PAGE HEADER ── */
 .dashboard-header {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
     border-bottom: 1px solid var(--hairline);
-    padding-bottom: 1.5rem;
-    margin-bottom: 2.5rem;
+    padding-bottom: 0.7rem;
+    margin-bottom: 0.4rem;
 }
 
 .dashboard-header h1 {
-    font-size: 1.35rem !important;
-    font-weight: 500 !important;
-    letter-spacing: -0.01em !important;
+    order: 1;
+    font-size: 1.3rem !important;
+    font-weight: 600 !important;
+    letter-spacing: -0.015em !important;
     margin: 0 !important;
     padding: 0 !important;
 }
 
 .dashboard-header span {
-    font-size: 0.78rem;
-    color: var(--muted);
-    font-family: var(--mono) !important;
-    letter-spacing: 0.04em;
+    order: 2;
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--blue);
+    background: #eef3ff;
+    border-radius: 999px;
+    padding: 0.22rem 0.7rem;
+    font-family: var(--font) !important;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
 }
 
@@ -213,7 +229,7 @@ h1, h2, h3, h4, h5, h6,
     border-bottom: 1px solid var(--hairline) !important;
     gap: 0 !important;
     padding: 0 !important;
-    margin-bottom: 1.5rem !important;
+    margin-bottom: 0.7rem !important;
 }
 
 .stTabs [data-baseweb="tab"] {
@@ -249,6 +265,20 @@ h1, h2, h3, h4, h5, h6,
 .stTabs [data-baseweb="tab-border"] {
     display: none !important;
 }
+
+/* ── BUTTONS ── */
+.stButton > button {
+    background: var(--white) !important;
+    border: 1px solid var(--hairline) !important;
+    border-radius: var(--radius) !important;
+    color: var(--ink) !important;
+    font-size: 0.8rem !important;
+    font-weight: 500 !important;
+    padding: 0.35rem 0.9rem !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+}
+.stButton > button:hover { border-color: var(--ink) !important; }
 
 /* ── DATAFRAME ── */
 .stDataFrame {
@@ -742,13 +772,15 @@ def date_filter_widget(df_dates, key):
     """Render a date range + timeframe selector. Returns (start, end, resample_freq)."""
     d_min = df_dates.min().date() if not df_dates.empty else pd.Timestamp("2010-01-01").date()
     d_max = df_dates.max().date() if not df_dates.empty else pd.Timestamp.today().date()
-    c1, c2 = st.columns([4, 1])
+    c1, c2 = st.columns([4, 1.2])
     with c1:
         dr = st.date_input("Date range", [d_min, d_max],
                            min_value=d_min, max_value=d_max,
                            key=f"dr_{key}", label_visibility="collapsed")
     with c2:
         tf = st.selectbox("TF", ["D", "W", "M", "Q", "Y"],
+                          format_func=lambda x: {"D": "Daily", "W": "Weekly", "M": "Monthly",
+                                                 "Q": "Quarterly", "Y": "Yearly"}[x],
                           key=f"tf_{key}", label_visibility="collapsed")
     start = pd.to_datetime(dr[0]) if len(dr) == 2 else pd.to_datetime(d_min)
     end   = pd.to_datetime(dr[1]) if len(dr) == 2 else pd.to_datetime(d_max)
@@ -771,9 +803,6 @@ with col2:
         del st.session_state.data_loaded
         st.session_state.pop("guidance_grid", None)
         st.rerun()
-
-st.markdown("<div style='height:1.5rem'></div>", unsafe_allow_html=True)
-
 
 # =================================================
 # DATASET MAPPING
