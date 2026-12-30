@@ -559,9 +559,12 @@ def parse_guidance(grid):
     i = _gt_find(grid, lambda s: up(s) == "VALUATIONS")
     if i is not None:
         out["val"] = _gt_table(grid, i + 1, 0)
-    i = _gt_find(grid, lambda s: up(s) == "FINANCIAL PARAMETER")
+    i = _gt_find(grid, lambda s: up(s) in ("FINANCIAL PARAMETER", "CAGR"))
     if i is not None:
-        out["fin"] = _gt_table(grid, i, 0)
+        _fh, _fr = _gt_table(grid, i, 0)
+        if _fh:
+            _fh[0] = ("CAGR", _fh[0][1])
+        out["fin"] = (_fh, _fr)
         out["price"] = _gt_table(grid, i, 6)
     i = _gt_find(grid, lambda s: up(s).startswith("ANNUAL FINANCIALS"))
     if i is not None:
@@ -999,12 +1002,14 @@ if view == "Metal Charts":
     }
 
     metals = ["Hindustan Copper", "SAIL", "NMDC", "NMDC Steel", "NALCO", "Coal India",
-              "Hindustan Zinc", "Vedanta", "DXY", "stock-dxy"]
+              "Hindustan Zinc", "Vedanta", "DXY", "ONGC"]
     tabs = st.tabs(metals)
 
     for tab, metal in zip(tabs, metals):
         with tab:
             folder = os.path.join(base_folder_map[freq], metal)
+            if metal == "ONGC" and not os.path.isdir(folder):
+                folder = os.path.join(base_folder_map[freq], "stock-dxy")   # old folder name
             images = get_sorted_images(folder)
             if not images:
                 st.info("No charts available.")
@@ -1679,18 +1684,23 @@ if view == "Magazine Cover":
 if view == "Multiasset Chart (One View)":
 
     st.markdown("#### Multiasset Chart — One View")
+    # cap each chart's height so 2 rows (4 charts) fit on one screen
+    st.markdown("""<style>
+    [data-testid="stImage"] img{max-height:34vh!important;width:auto!important;max-width:100%!important;
+        object-fit:contain;display:block;margin:0 auto}
+    </style>""", unsafe_allow_html=True)
 
     def show_images_grid(folder):
         images = get_sorted_images(folder)
         if not images:
             st.info("No images available.")
             return
-        cols = st.columns(3)
+        cols = st.columns(2)
         for i, img in enumerate(images):
             path = os.path.join(folder, img)
             if not os.path.exists(path):
                 continue
-            with cols[i % 3]:
+            with cols[i % 2]:
                 try:
                     st.image(path)
                 except Exception:
@@ -1934,7 +1944,7 @@ if view == "Guidance Tracker":
     if G["fin"] and G["fin"][1]:
         c_fin, c_price = st.columns([3, 1.4])
         with c_fin:
-            st.markdown('<div class="gt-h">Financial Parameter</div>', unsafe_allow_html=True)
+            st.markdown('<div class="gt-h">CAGR</div>', unsafe_allow_html=True)
             st.markdown(_gt_html(*G["fin"]), unsafe_allow_html=True)
         with c_price:
             if G["price"] and G["price"][1]:
