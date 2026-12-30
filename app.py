@@ -46,11 +46,12 @@ st.markdown("""
 /* ── ROOT TOKENS ── */
 :root {
     --white:      #ffffff;
-    --off-white:  #f8f8f7;
-    --hairline:   #e8e8e5;
-    --muted:      #a0a09a;
-    --ink-light:  #6b6b64;
-    --ink:        #1a1a18;
+    --off-white:  #f3f6fb;
+    --hairline:   #dfe6f2;
+    --muted:      #8a97ad;
+    --ink-light:  #5b6b85;
+    --ink:        #0f1b2d;
+    --navy:       #0b1f3a;
     --accent:     #0f0f0e;
     --blue:       #1a56db;
     --radius:     4px;
@@ -62,12 +63,11 @@ st.markdown("""
 html, body, [class*="css"] {
     font-family: var(--font) !important;
     color: var(--ink) !important;
-    background: var(--white) !important;
 }
 
 /* ── APP SHELL ── */
-.stApp {
-    background: var(--white) !important;
+html, body, .stApp {
+    background: var(--off-white) !important;
 }
 
 .block-container {
@@ -93,38 +93,38 @@ h1, h2, h3, h4, h5, h6,
     padding: 0.1rem 0 0.2rem 0 !important;
     margin: 0 !important;
 }
-.stMarkdown h4 { font-size: 1.05rem !important; font-weight: 600 !important; }
+.stMarkdown h4 {
+    font-size: 1.05rem !important; font-weight: 600 !important;
+    border-left: 4px solid var(--blue) !important; padding-left: 0.6rem !important;
+}
 
 /* ── PAGE HEADER ── */
 .dashboard-header {
     display: flex;
     align-items: center;
     gap: 0.9rem;
-    border-bottom: 1px solid var(--hairline);
-    padding-bottom: 0.7rem;
-    margin-bottom: 0.4rem;
+    background: linear-gradient(100deg, #0b1f3a 0%, #123a7a 55%, #1a56db 100%);
+    border-radius: 12px;
+    padding: 1rem 1.5rem;
+    margin-bottom: 0.3rem;
+    box-shadow: 0 4px 14px rgba(11, 31, 58, 0.18);
+}
+
+.dashboard-header .logo {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.16);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem;
 }
 
 .dashboard-header h1 {
-    order: 1;
-    font-size: 1.3rem !important;
-    font-weight: 600 !important;
-    letter-spacing: -0.015em !important;
+    font-size: 1.45rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em !important;
+    color: #ffffff !important;
     margin: 0 !important;
     padding: 0 !important;
-}
-
-.dashboard-header span {
-    order: 2;
-    font-size: 0.68rem;
-    font-weight: 500;
-    color: var(--blue);
-    background: #eef3ff;
-    border-radius: 999px;
-    padding: 0.22rem 0.7rem;
-    font-family: var(--font) !important;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
 }
 
 /* ── SECTION HEADERS (subheader) ── */
@@ -223,6 +223,33 @@ h1, h2, h3, h4, h5, h6,
     color: var(--ink) !important;
 }
 
+/* ── RADIO PILLS ── */
+[data-testid="stRadio"] [role="radiogroup"] { gap: 0.5rem !important; flex-wrap: wrap; }
+[data-testid="stRadio"] label[data-baseweb="radio"] {
+    background: var(--white);
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    padding: 0.28rem 0.95rem !important;
+    margin: 0 !important;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-child { display: none !important; }
+[data-testid="stRadio"] label[data-baseweb="radio"]:hover { border-color: var(--blue); }
+[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) {
+    background: var(--blue); border-color: var(--blue);
+}
+[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) * { color: #ffffff !important; }
+
+/* ── CARDS ── */
+[data-testid="stPlotlyChart"] {
+    background: var(--white);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
+    padding: 8px 10px;
+}
+
 /* ── TABS ── */
 .stTabs [data-baseweb="tab-list"] {
     background: transparent !important;
@@ -253,8 +280,8 @@ h1, h2, h3, h4, h5, h6,
 }
 
 .stTabs [aria-selected="true"] {
-    color: var(--ink) !important;
-    border-bottom: 2px solid var(--ink) !important;
+    color: var(--blue) !important;
+    border-bottom: 2px solid var(--blue) !important;
     background: transparent !important;
 }
 
@@ -269,21 +296,22 @@ h1, h2, h3, h4, h5, h6,
 /* ── BUTTONS ── */
 .stButton > button {
     background: var(--white) !important;
-    border: 1px solid var(--hairline) !important;
-    border-radius: var(--radius) !important;
-    color: var(--ink) !important;
+    border: 1px solid var(--blue) !important;
+    border-radius: 8px !important;
+    color: var(--blue) !important;
     font-size: 0.8rem !important;
-    font-weight: 500 !important;
+    font-weight: 600 !important;
     padding: 0.35rem 0.9rem !important;
     min-height: 0 !important;
     box-shadow: none !important;
 }
-.stButton > button:hover { border-color: var(--ink) !important; }
+.stButton > button:hover { background: var(--blue) !important; color: #ffffff !important; }
 
 /* ── DATAFRAME ── */
 .stDataFrame {
     border: 1px solid var(--hairline) !important;
-    border-radius: var(--radius) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06) !important;
     overflow: hidden !important;
 }
 
@@ -378,8 +406,8 @@ hr { border: none; border-top: 1px solid var(--hairline) !important; margin: 1.5
 # ── HEADER ──
 st.markdown("""
 <div class="dashboard-header">
-    <span>Market Intelligence</span>
-    <h1>Daily Excel Dashboard</h1>
+    <div class="logo">📈</div>
+    <h1>Dashboard</h1>
 </div>
 """, unsafe_allow_html=True)
 
