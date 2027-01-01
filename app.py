@@ -824,6 +824,7 @@ NAV_GROUPS = {
         "Index Futures OI",
         "Index (PE / PB / DIV YLD)",
         "Index Fwd & Bwd Returns",
+        "Cyclical Trends",
     ],
     "Macro & Liquidity": [
         "RBI Net Liquidity Injected",
@@ -2127,6 +2128,141 @@ if view == "Guidance Tracker":
 
     if not any([G["val"], G["fin"], G["ann"], G["guid"]]):
         st.info("No data found on the 'Guidance Tracker' tab.")
+
+
+# =================================================
+# CYCLICAL TRENDS (monthly / quarterly seasonality of NSE indices)
+# =================================================
+if view == "Cyclical Trends":
+
+    import numpy as np
+    import plotly.graph_objects as go
+
+    st.markdown("#### Cyclical Trends")
+
+    _cy_path = "index_history.csv"
+    if not os.path.exists(_cy_path):
+        st.info("index_history.csv not found. Run fetch_index_history.py on your computer "
+                "and upload the file it creates to the repo root.")
+    else:
+        ih = pd.read_csv(_cy_path, parse_dates=["Date"])
+        _groups = [g for g in ["Broad", "Sectoral", "Thematic"] if g in ih["Group"].unique()]
+        if not _groups:
+            st.info("No index data found in index_history.csv.")
+            st.stop()
+
+        r1, r2 = st.columns([3, 2])
+        with r1:
+            grp = st.radio("Group", _groups, horizontal=True, key="cyc_group",
+                           label_visibility="collapsed")
+        with r2:
+            mode = st.radio("Period", ["Monthly", "Quarterly"], horizontal=True, key="cyc_mode",
+                            label_visibility="collapsed")
+        names = list(dict.fromkeys(ih.loc[ih["Group"] == grp, "Index"]))
+        idx_name = st.selectbox("Index", names, key=f"cyc_idx_{grp}", label_visibility="collapsed")
+
+        s = (ih[ih["Index"] == idx_name].sort_values("Date")
+             .set_index("Date")["Close"].astype(float))
+        s = s[~s.index.duplicated(keep="last")]
+        last_month = s.index.max().month
+
+        if mode == "Monthly":
+            per = s.groupby(s.index.to_period("M")).last()
+            per = per.reindex(pd.period_range(per.index.min(), per.index.max(), freq="M"))
+            labels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+            slot = lambda p: p.month
+        else:
+            per = s.groupby(s.index.to_period("Q")).last()
+            if last_month % 3 != 0:                      # latest quarter not finished
+                per = per.iloc[:-1]
+            per = per.reindex(pd.period_range(per.index.min(), per.index.max(), freq="Q"))
+            labels = ["Q1 (Jan–Mar)", "Q2 (Apr–Jun)", "Q3 (Jul–Sep)", "Q4 (Oct–Dec)"]
+            slot = lambda p: p.quarter
+
+        ret = per.pct_change(fill_method=None) * 100
+        ret = ret.dropna()
+        if ret.empty:
+            st.info("Not enough history for this index.")
+            st.stop()
+
+        tbl = pd.DataFrame({"r": ret.values,
+                            "Year": [p.year for p in ret.index],
+                            "Slot": [slot(p) for p in ret.index]})
+        pv = tbl.pivot(index="Year", columns="Slot", values="r").reindex(columns=range(1, len(labels) + 1))
+        pv = pv.sort_index(ascending=False)
+
+        avg, med = pv.mean(), pv.median()
+        pos = (pv > 0).sum() / pv.count() * 100
+        best, worst, cnt = pv.max(), pv.min(), pv.count()
+
+        st.caption(f"{idx_name}  ·  data from {per.index.min().strftime('%b %Y')} to "
+                   f"{per.index.max().strftime('%b %Y')}  ·  {pv.index.nunique()} years")
+
+        # ── charts: average return + hit rate ──
+        c1, c2 = st.columns(2)
+        with c1:
+            f1 = go.Figure(go.Bar(
+                x=labels, y=avg.values,
+                marker_color=["#1e8e5a" if (v or 0) >= 0 else "#d64545" for v in avg.values],
+                text=[f"{v:.1f}%" if pd.notna(v) else "" for v in avg.values],
+                textposition="outside", cliponaxis=False,
+                hovertemplate="<b>%{x}</b><br>Average: %{y:.2f}%<extra></extra>"))
+            f1.update_layout(**{**PLOT_LAYOUT, "height": 300, "title": "Average return (%)"})
+            f1.update_layout(margin=dict(l=8, r=8, t=50, b=30), xaxis_title=None, yaxis_title=None)
+            st.plotly_chart(f1, use_container_width=True, config={"displayModeBar": False},
+                            key=f"cyc_avg_{idx_name}_{mode}")
+        with c2:
+            f2 = go.Figure(go.Bar(
+                x=labels, y=pos.values, marker_color="#1a56db",
+                text=[f"{v:.0f}%" if pd.notna(v) else "" for v in pos.values],
+                textposition="outside", cliponaxis=False,
+                hovertemplate="<b>%{x}</b><br>Positive in %{y:.0f}% of years<extra></extra>"))
+            f2.add_hline(y=50, line_dash="dot", line_color="#8a97ad")
+            f2.update_layout(**{**PLOT_LAYOUT, "height": 300, "title": "Years with a positive return (%)"})
+            f2.update_layout(margin=dict(l=8, r=8, t=50, b=30), xaxis_title=None, yaxis_title=None)
+            f2.update_yaxes(range=[0, 110])
+            st.plotly_chart(f2, use_container_width=True, config={"displayModeBar": False},
+                            key=f"cyc_pos_{idx_name}_{mode}")
+
+        # ── summary table ──
+        fmt = lambda v, p="%": "" if pd.isna(v) else f"{v:.1f}{p}"
+        head = [("Statistic", None)] + [(l.split(" ")[0], None) for l in labels]
+        rows_ = [
+            [("Average", None)] + [(fmt(v), None) for v in avg.values],
+            [("Median", None)] + [(fmt(v), None) for v in med.values],
+            [("% years positive", None)] + [(fmt(v, "%").replace(".0", ""), None) for v in pos.values],
+            [("Best", None)] + [(fmt(v), None) for v in best.values],
+            [("Worst", None)] + [(fmt(v), None) for v in worst.values],
+            [("Years of data", None)] + [(str(int(v)), None) for v in cnt.values],
+        ]
+        st.markdown("""<style>
+        .gt-wrap{overflow-x:auto;margin:2px 0 16px}
+        .gt{border-collapse:collapse;width:100%;font-size:13px}
+        .gt th,.gt td{border:1px solid #dcdcd8;padding:5px 9px;text-align:center;white-space:nowrap}
+        .gt th{background:#f2f2f0;font-weight:600;font-size:12px;color:#4a4a44}
+        .gt .l{text-align:left}
+        </style>""", unsafe_allow_html=True)
+        st.markdown(_gt_html(head, rows_), unsafe_allow_html=True)
+
+        # ── heatmap: every year x month / quarter ──
+        z = pv.values
+        lim = float(np.nanpercentile(np.abs(z), 95)) if np.isfinite(z).any() else 1.0
+        lim = max(lim, 1.0)
+        hm = go.Figure(go.Heatmap(
+            z=z, x=[l.split(" ")[0] for l in labels], y=[str(y) for y in pv.index],
+            zmin=-lim, zmax=lim, zmid=0, showscale=False, xgap=2, ygap=2,
+            colorscale=[[0, "#d64545"], [0.5, "#ffffff"], [1, "#1e8e5a"]],
+            text=[[("" if pd.isna(v) else f"{v:.1f}") for v in row] for row in z],
+            texttemplate="%{text}", textfont=dict(size=11),
+            hovertemplate="<b>%{y} · %{x}</b><br>%{z:.2f}%<extra></extra>"))
+        hm.update_layout(**{**PLOT_LAYOUT, "height": max(260, 26 * len(pv) + 70),
+                            "title": f"{mode} returns (%) by year"})
+        hm.update_layout(margin=dict(l=8, r=8, t=50, b=20), xaxis_title=None, yaxis_title=None)
+        hm.update_xaxes(side="top")
+        hm.update_yaxes(type="category", autorange="reversed")
+        st.plotly_chart(hm, use_container_width=True, config={"displayModeBar": False},
+                        key=f"cyc_hm_{idx_name}_{mode}")
 
 
 # =================================================
